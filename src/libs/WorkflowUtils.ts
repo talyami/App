@@ -30,7 +30,7 @@ import {Str} from 'expensify-common';
 import type {ApprovalWorkflowRulesDiff} from './RuleUtils';
 
 import {isBankAccountPartiallySetup} from './BankAccountUtils';
-import {getConnectedHRProvider, getHRAdvancedModeFinalApprover, getHRFinalApprover, isAnyHRConnected, isHRAdvancedMode, isAnyHRReadOnlyWorkflowMode} from './merge/HRUtils';
+import {getConnectedHRProvider, getHRAdvancedModeFinalApprover, getHRFinalApprover, isAnyHRConnected, isAnyHRReadOnlyWorkflowMode, isHRAdvancedMode, isHRBasicMode} from './merge/HRUtils';
 import {getConnectedATSProvider, isAnyRecruitingReadOnlyWorkflowMode} from './merge/RecruitingUtils';
 import {rand64} from './NumberUtils';
 import {
@@ -817,12 +817,17 @@ function convertPolicyEmployeesToApprovalWorkflows({policy, personalDetails, fir
 }
 
 /**
- * The workflows a workspace actually enforces. Approval workflow rules route every workflow whatever the approval mode.
- * On `employeeList` only the advanced approval modes run more than one workflow, so under every other mode the default
- * workflow is the only one in force and the rest are inert. They can still be derived from `employeeList`, because
+ * The workflows a workspace actually enforces. Approval workflow rules route every workflow whatever the approval mode,
+ * except when a connected HR integration enforces basic approval mode (a single default workflow to its configured final
+ * approver). On `employeeList` only the advanced approval modes run more than one workflow, so under every other mode the
+ * default workflow is the only one in force and the rest are inert. They can still be derived from `employeeList`, because
  * downgrading a workspace leaves each member's `submitsTo` in place.
  */
 function getEnforcedApprovalWorkflows(approvalWorkflows: ApprovalWorkflow[], policy: OnyxEntry<Policy>, shouldUseRules: boolean): ApprovalWorkflow[] {
+    if (isHRBasicMode(policy)) {
+        return approvalWorkflows.filter((workflow) => workflow.isDefault);
+    }
+
     if (shouldUseRules || policy?.approvalMode === CONST.POLICY.APPROVAL_MODE.ADVANCED || policy?.approvalMode === CONST.POLICY.APPROVAL_MODE.DYNAMICEXTERNAL || isHRAdvancedMode(policy)) {
         return approvalWorkflows;
     }

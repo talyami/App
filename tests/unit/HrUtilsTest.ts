@@ -8,6 +8,7 @@ import {
     hasStaleMergeHRGroups,
     isAnyHRConnected,
     isAnyHRReadOnlyWorkflowMode,
+    isHRBasicMode,
     isMergeHRCompleteSetupNeeded,
     shouldShowHRConnectionError,
 } from '@libs/merge/HRUtils';
@@ -241,6 +242,50 @@ describe('HRUtils', () => {
                 connections: {[MERGE_HR]: makeMergeHRConnection({config: {approvalMode: CONST.MERGE.APPROVAL_MODE.BASIC, integration: 'workday'}})},
             });
             expect(isAnyHRReadOnlyWorkflowMode(policy)).toBe(true);
+        });
+    });
+
+    describe('isHRBasicMode', () => {
+        it('returns false with no HR connections', () => {
+            expect(isHRBasicMode(makePolicy({connections: {}}))).toBe(false);
+        });
+
+        it('returns false with manager or custom mode', () => {
+            expect(
+                isHRBasicMode(
+                    makePolicy({
+                        connections: {[ZENEFITS]: makeZenefitsConnection({config: {approvalMode: CONST.ZENEFITS.APPROVAL_MODE.MANAGER}})},
+                    }),
+                ),
+            ).toBe(false);
+            expect(
+                isHRBasicMode(
+                    makePolicy({
+                        connections: {[GUSTO]: makeGustoConnection({config: {approvalMode: CONST.GUSTO.APPROVAL_MODE.CUSTOM}})},
+                    }),
+                ),
+            ).toBe(false);
+        });
+
+        it('returns true with basic mode for Gusto', () => {
+            const policy = makePolicy({
+                connections: {[GUSTO]: makeGustoConnection({config: {approvalMode: CONST.GUSTO.APPROVAL_MODE.BASIC}})},
+            });
+            expect(isHRBasicMode(policy)).toBe(true);
+        });
+
+        it('returns true with basic mode for Zenefits', () => {
+            const policy = makePolicy({
+                connections: {[ZENEFITS]: makeZenefitsConnection({config: {approvalMode: CONST.ZENEFITS.APPROVAL_MODE.BASIC}})},
+            });
+            expect(isHRBasicMode(policy)).toBe(true);
+        });
+
+        it('returns true with basic mode for Merge HR', () => {
+            const policy = makePolicy({
+                connections: {[MERGE_HR]: makeMergeHRConnection({config: {approvalMode: CONST.MERGE.APPROVAL_MODE.BASIC, integration: 'workday'}})},
+            });
+            expect(isHRBasicMode(policy)).toBe(true);
         });
     });
 

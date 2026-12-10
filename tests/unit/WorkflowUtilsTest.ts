@@ -3907,6 +3907,44 @@ describe('WorkflowUtils', () => {
             expect(getEnforcedApprovalWorkflows(workflows, buildPolicyWithHRAdvancedMode(), false)).toEqual(workflows);
         });
 
+        it.each([
+            {
+                provider: 'Zenefits (ADVANCED)',
+                policy: createMock<Policy>({
+                    approvalMode: CONST.POLICY.APPROVAL_MODE.ADVANCED,
+                    connections: {[CONST.POLICY.CONNECTIONS.NAME.ZENEFITS]: {config: {approvalMode: CONST.ZENEFITS.APPROVAL_MODE.BASIC, finalApprover: '2@example.com', isConfigured: true}}},
+                }),
+            },
+            {
+                provider: 'Zenefits (DYNAMICEXTERNAL)',
+                policy: createMock<Policy>({
+                    approvalMode: CONST.POLICY.APPROVAL_MODE.DYNAMICEXTERNAL,
+                    connections: {[CONST.POLICY.CONNECTIONS.NAME.ZENEFITS]: {config: {approvalMode: CONST.ZENEFITS.APPROVAL_MODE.BASIC, finalApprover: '2@example.com', isConfigured: true}}},
+                }),
+            },
+            {
+                provider: 'Gusto',
+                policy: createMock<Policy>({
+                    approvalMode: CONST.POLICY.APPROVAL_MODE.ADVANCED,
+                    connections: {[CONST.POLICY.CONNECTIONS.NAME.GUSTO]: {config: {approvalMode: CONST.GUSTO.APPROVAL_MODE.BASIC, finalApprover: '2@example.com'}}},
+                }),
+            },
+            {
+                provider: 'Merge HR',
+                policy: createMock<Policy>({
+                    approvalMode: CONST.POLICY.APPROVAL_MODE.ADVANCED,
+                    connections: {
+                        [CONST.POLICY.CONNECTIONS.NAME.MERGE_HR]: {
+                            config: {integration: 'workday', approvalMode: CONST.MERGE.APPROVAL_MODE.BASIC, finalApprover: '2@example.com', groups: []},
+                        },
+                    },
+                }),
+            },
+        ])('enforces only the default workflow when $provider is in basic mode, even with multiple approvers beta or non-basic policy approvalMode', ({policy}) => {
+            expect(getEnforcedApprovalWorkflows(workflows, policy, true)).toEqual([defaultWorkflow]);
+            expect(getEnforcedApprovalWorkflows(workflows, policy, false)).toEqual([defaultWorkflow]);
+        });
+
         it.each([CONST.POLICY.APPROVAL_MODE.BASIC, CONST.POLICY.APPROVAL_MODE.OPTIONAL])('enforces only the default workflow in %s mode', (approvalMode) => {
             // Given a workspace on an approval mode that runs a single workflow
             const policy = createMock<Policy>({approvalMode});

@@ -4,6 +4,7 @@
  */
 import type {LocaleContextProps} from '@components/LocaleContextProvider';
 
+import {isHRBasicMode} from '@libs/merge/HRUtils';
 import {isControlPolicy} from '@libs/PolicyUtils';
 import {filterRulesForPolicy, getApprovalWorkflowRulesForPolicy} from '@libs/RuleUtils';
 import {
@@ -124,7 +125,7 @@ function useApprovalWorkflows(policy: OnyxEntry<Policy>): UseApprovalWorkflowsRe
           })
         : convertedApprovalWorkflows;
 
-    const isAdvanceApproval = (approvalWorkflows.length > 1 || (approvalWorkflows?.at(0)?.approvers ?? []).length > 1) && isControlPolicy(policy);
+    const isAdvanceApproval = !isHRBasicMode(policy) && (approvalWorkflows.length > 1 || (approvalWorkflows?.at(0)?.approvers ?? []).length > 1) && isControlPolicy(policy);
 
     const filteredApprovalWorkflows = getEnforcedApprovalWorkflows(approvalWorkflows, policy, shouldUseRules);
     const enforcedApprovalWorkflows = getEnforcedApprovalWorkflowsForMembers(approvalWorkflows, policy, shouldUseRules);

@@ -141,4 +141,64 @@ describe('useApprovalWorkflows', () => {
 
         expect(result.current.isAdvanceApproval).toBe(false);
     });
+
+    it('shows only a single approval flow ending at the TriNet final approver in Basic approval mode when the final approver is not the owner', async () => {
+        await Onyx.set(ONYXKEYS.BETAS, [CONST.BETAS.MULTIPLE_APPROVERS]);
+        const policy = buildPolicy({
+            approvalMode: CONST.POLICY.APPROVAL_MODE.BASIC,
+            employeeList: {
+                [OWNER_EMAIL]: {email: OWNER_EMAIL, submitsTo: OWNER_EMAIL, role: CONST.POLICY.ROLE.ADMIN},
+                [APPROVER_EMAIL]: buildEmployee(APPROVER_EMAIL, OWNER_EMAIL),
+                [SUBMITTER_EMAIL]: buildEmployee(SUBMITTER_EMAIL, OWNER_EMAIL),
+            },
+            connections: {
+                [CONST.POLICY.CONNECTIONS.NAME.ZENEFITS]: {
+                    config: {
+                        approvalMode: CONST.ZENEFITS.APPROVAL_MODE.BASIC,
+                        finalApprover: APPROVER_EMAIL,
+                        isConfigured: true,
+                    },
+                },
+            },
+        });
+
+        const {result} = await renderApprovalWorkflows(policy);
+
+        expect(result.current.filteredApprovalWorkflows).toHaveLength(1);
+        expect(result.current.filteredApprovalWorkflows.at(0)?.isDefault).toBe(true);
+        expect(result.current.filteredApprovalWorkflows.at(0)?.approvers.map((approver) => approver.email)).toEqual([APPROVER_EMAIL]);
+        expect(result.current.isAdvanceApproval).toBe(false);
+        expect(result.current.enforcedApprovalWorkflows).toHaveLength(1);
+        expect(result.current.enforcedApprovalWorkflows.at(0)?.members.map((member) => member.email)).toEqual(expect.arrayContaining([OWNER_EMAIL, APPROVER_EMAIL, SUBMITTER_EMAIL]));
+    });
+
+    it('hides the extra owner workflow when TriNet Basic approval syncs members to the final approver while the owner still submits to themselves', async () => {
+        await Onyx.set(ONYXKEYS.BETAS, [CONST.BETAS.MULTIPLE_APPROVERS]);
+        const policy = buildPolicy({
+            approvalMode: CONST.POLICY.APPROVAL_MODE.ADVANCED,
+            employeeList: {
+                [OWNER_EMAIL]: {email: OWNER_EMAIL, submitsTo: OWNER_EMAIL, role: CONST.POLICY.ROLE.ADMIN},
+                [APPROVER_EMAIL]: buildEmployee(APPROVER_EMAIL, APPROVER_EMAIL),
+                [SUBMITTER_EMAIL]: buildEmployee(SUBMITTER_EMAIL, APPROVER_EMAIL),
+            },
+            connections: {
+                [CONST.POLICY.CONNECTIONS.NAME.ZENEFITS]: {
+                    config: {
+                        approvalMode: CONST.ZENEFITS.APPROVAL_MODE.BASIC,
+                        finalApprover: APPROVER_EMAIL,
+                        isConfigured: true,
+                    },
+                },
+            },
+        });
+
+        const {result} = await renderApprovalWorkflows(policy);
+
+        expect(result.current.filteredApprovalWorkflows).toHaveLength(1);
+        expect(result.current.filteredApprovalWorkflows.at(0)?.isDefault).toBe(true);
+        expect(result.current.filteredApprovalWorkflows.at(0)?.approvers.map((approver) => approver.email)).toEqual([APPROVER_EMAIL]);
+        expect(result.current.isAdvanceApproval).toBe(false);
+        expect(result.current.enforcedApprovalWorkflows).toHaveLength(1);
+        expect(result.current.enforcedApprovalWorkflows.at(0)?.members.map((member) => member.email)).toEqual(expect.arrayContaining([OWNER_EMAIL, APPROVER_EMAIL, SUBMITTER_EMAIL]));
+    });
 });
