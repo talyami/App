@@ -7,6 +7,7 @@ import MenuItemField from '@components/MenuItem/presets/MenuItemField';
 import ScreenWrapper from '@components/ScreenWrapper';
 import TextPicker from '@components/TextPicker';
 
+import useDiscardChangesConfirmation from '@hooks/useDiscardChangesConfirmation';
 import useLocalize from '@hooks/useLocalize';
 import useOnyx from '@hooks/useOnyx';
 import useReviewWorkspaceSettingsTaskCompletion from '@hooks/useReviewWorkspaceSettingsTaskCompletion';
@@ -38,6 +39,8 @@ import type {ValueOf} from 'type-fest';
 import React, {useRef} from 'react';
 import {View} from 'react-native';
 
+import {hasUnsavedFieldCreationDraft, isNavigationInsideFieldCreationFlow} from './fieldCreationDiscardUtils';
+
 type CreateFieldsPageProps = {
     policy: OnyxEntry<Policy>;
     policyID: string;
@@ -56,6 +59,15 @@ function CreateFieldsPage({policy, policyID, isInvoiceField, listValuesRoute, ge
     const [formDraft] = useOnyx(ONYXKEYS.FORMS.WORKSPACE_REPORT_FIELDS_FORM_DRAFT);
     const getReviewWorkspaceSettingsTaskCompletion = useReviewWorkspaceSettingsTaskCompletion();
 
+    const {suppressDiscardPrompt} = useDiscardChangesConfirmation({
+        getHasUnsavedChanges: () => hasUnsavedFieldCreationDraft(formDraft),
+        shouldPromptWhenUnfocused: true,
+        shouldPromptForNavigation: (action) => !isNavigationInsideFieldCreationFlow(action, policyID, isInvoiceField),
+        onConfirm: () => {
+            setInitialCreateReportFieldsForm();
+        },
+    });
+
     const reportTypeForTarget = isInvoiceField ? CONST.REPORT.TYPE.INVOICE : CONST.REPORT.TYPE.EXPENSE;
     const fieldTarget = isInvoiceField ? CONST.REPORT_FIELD_TARGETS.INVOICE : CONST.REPORT_FIELD_TARGETS.EXPENSE;
 
@@ -69,6 +81,7 @@ function CreateFieldsPage({policy, policyID, isInvoiceField, listValuesRoute, ge
     const availableListValuesLength = (formDraft?.[INPUT_IDS.DISABLED_LIST_VALUES] ?? []).filter((disabledListValue) => !disabledListValue).length;
 
     const submitForm = (values: FormOnyxValues<typeof ONYXKEYS.FORMS.WORKSPACE_REPORT_FIELDS_FORM>) => {
+        suppressDiscardPrompt();
         const shouldClearListInitialValue = values[INPUT_IDS.TYPE] === CONST.REPORT_FIELD_TYPES.LIST && availableListValuesLength === 0;
         createReportField({
             policy,

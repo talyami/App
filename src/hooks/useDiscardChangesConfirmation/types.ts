@@ -1,9 +1,11 @@
+import type {NavigationAction} from '@react-navigation/native';
+
 type UseDiscardChangesConfirmationOptions = {
     /** Returns whether the screen has unsaved changes. The hook already gates on focus and an in-progress save, so this should report only real dirtiness. */
     getHasUnsavedChanges: () => boolean;
     onCancel?: () => void;
     onVisibilityChange?: (visible: boolean) => void;
-    onConfirm?: () => void | Promise<void>;
+    onConfirm?: (action?: NavigationAction) => void | Promise<void>;
     onTabSwitchDiscard?: () => void | Promise<void>;
     /**
      * When the user clicks outside the RHP and picks Discard, close the whole RHP instead of only the focused page.
@@ -17,9 +19,15 @@ type UseDiscardChangesConfirmationOptions = {
      * Call it from that screen itself, not from a screen nested in it such as a tab, since the checks use the stack the caller is in.
      * Code that closes the flow on purpose from a later step, such as a submit, must call `suppressFlowDiscardPrompt` first.
      * It also acts as `shouldCloseRHPOnDiscard`, so Discard after a click outside closes the whole flow.
-     * It's built for expense flows: it tells a browser back or a replace that stays in the flow by the screen's `transactionID`.
+     * By default it treats expense flows as internal using the screen's `transactionID`; non-expense flows can override this via `shouldPromptForNavigation`.
      */
     shouldPromptWhenUnfocused?: boolean;
+
+    /**
+     * Optional filter that decides whether a specific navigation action should trigger the discard prompt.
+     * When omitted, unfocused flow roots default to prompting only for navigations that leave the expense flow.
+     */
+    shouldPromptForNavigation?: (action: NavigationAction) => boolean;
 };
 
 type DiscardChangesConfirmation = {

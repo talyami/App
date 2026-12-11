@@ -28,6 +28,7 @@ function useDiscardChangesConfirmation({
     onTabSwitchDiscard,
     shouldCloseRHPOnDiscard = false,
     shouldPromptWhenUnfocused = false,
+    shouldPromptForNavigation,
 }: UseDiscardChangesConfirmationOptions): DiscardChangesConfirmation {
     const {translate} = useLocalize();
     const {showConfirmModal} = useConfirmModal();
@@ -37,6 +38,7 @@ function useDiscardChangesConfirmation({
         getHasUnsavedChanges,
         shouldCloseRHPOnDiscard,
         shouldPromptWhenUnfocused,
+        shouldPromptForNavigation,
     });
 
     // Callers derive dirtiness from current values and baselines, so this is safe to read during render.
@@ -67,9 +69,14 @@ function useDiscardChangesConfirmation({
                     }
                 });
             };
-            runDiscardConfirmation(onConfirm, confirmNavigation, () => {
-                blockedNavigationAction.current = undefined;
-            });
+            runDiscardConfirmation(
+                onConfirm,
+                confirmNavigation,
+                () => {
+                    blockedNavigationAction.current = undefined;
+                },
+                blockedNavigationAction.current,
+            );
         });
     };
 

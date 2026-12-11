@@ -6,6 +6,7 @@ import ScreenWrapper from '@components/ScreenWrapper';
 import TextInput from '@components/TextInput';
 
 import useAutoFocusInput from '@hooks/useAutoFocusInput';
+import useDiscardChangesConfirmation from '@hooks/useDiscardChangesConfirmation';
 import useLocalize from '@hooks/useLocalize';
 import useOnyx from '@hooks/useOnyx';
 import usePolicyFeatureWriteAccess from '@hooks/usePolicyFeatureWriteAccess';
@@ -17,7 +18,7 @@ import {validateReportFieldListValueName} from '@libs/WorkspaceReportFieldUtils'
 
 import AccessOrNotFoundWrapper from '@pages/workspace/AccessOrNotFoundWrapper';
 
-import {renameReportFieldsListValue} from '@userActions/Policy/ReportField';
+import {renameReportFieldsListValue, setInitialCreateReportFieldsForm} from '@userActions/Policy/ReportField';
 
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
@@ -27,8 +28,10 @@ import type {Policy} from '@src/types/onyx';
 import type {OnyxEntry} from 'react-native-onyx';
 import type {ValueOf} from 'type-fest';
 
-import React from 'react';
+import React, {useState} from 'react';
 import {Keyboard} from 'react-native';
+
+import {isActionDismissingFieldCreationFlow} from './fieldCreationDiscardUtils';
 
 type FieldsEditValuePageProps = {
     policy: OnyxEntry<Policy>;
@@ -47,11 +50,26 @@ function FieldsEditValuePage({policy, policyID, valueIndex, featureName, policyF
     const {canWrite} = usePolicyFeatureWriteAccess(policy, policyFeature);
 
     const currentValueName = formDraft?.listValues?.[valueIndex] ?? '';
+    const [draftValueName, setDraftValueName] = useState<string>();
+    const currentInputValue = draftValueName ?? currentValueName;
+    const isInvoiceField = featureName === CONST.POLICY.MORE_FEATURES.ARE_INVOICES_ENABLED;
+
+    const {suppressDiscardPrompt} = useDiscardChangesConfirmation({
+        getHasUnsavedChanges: () => currentInputValue.trim() !== currentValueName.trim(),
+        shouldCloseRHPOnDiscard: true,
+        onConfirm: (action) => {
+            if (!isActionDismissingFieldCreationFlow(action, policyID, isInvoiceField)) {
+                return;
+            }
+            setInitialCreateReportFieldsForm();
+        },
+    });
 
     const validate = (values: FormOnyxValues<typeof ONYXKEYS.FORMS.WORKSPACE_REPORT_FIELDS_FORM>) =>
         validateReportFieldListValueName(values[INPUT_IDS.NEW_VALUE_NAME].trim(), currentValueName, formDraft?.[INPUT_IDS.LIST_VALUES] ?? [], INPUT_IDS.NEW_VALUE_NAME, translate);
 
     const editValue = (values: FormOnyxValues<typeof ONYXKEYS.FORMS.WORKSPACE_REPORT_FIELDS_FORM>) => {
+        suppressDiscardPrompt();
         const valueName = values[INPUT_IDS.NEW_VALUE_NAME]?.trim();
         if (currentValueName !== valueName) {
             renameReportFieldsListValue({
@@ -98,6 +116,7 @@ function FieldsEditValuePage({policy, policyID, valueIndex, featureName, policyF
                         role={CONST.ROLE.PRESENTATION}
                         ref={inputCallbackRef}
                         disabled={!canWrite}
+                        onChangeText={setDraftValueName}
                     />
                 </FormProvider>
             </ScreenWrapper>

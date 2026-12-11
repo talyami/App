@@ -485,5 +485,28 @@ describe('useDiscardChangesConfirmation (web)', () => {
             expect(afterAbort.defaultPrevented).toBe(true);
             expect(mockShowConfirmModal).toHaveBeenCalledTimes(1);
         });
+
+        it('respects a custom shouldPromptForNavigation predicate and passes the blocked action to onConfirm', async () => {
+            // Given a dirty flow root with a custom navigation filter and an onConfirm callback
+            const onConfirm = jest.fn();
+            const shouldPromptForNavigation = jest.fn((action: {type: string}) => action.type === 'DISMISS_MODAL');
+            renderFlowRootHook({onConfirm, shouldPromptForNavigation});
+
+            // When an action that the custom filter allows is dispatched
+            const allowedEvent = invokeBeforeRemove('POP');
+
+            // Then it passes through without prompting
+            expect(allowedEvent.defaultPrevented).toBe(false);
+            expect(mockShowConfirmModal).not.toHaveBeenCalled();
+
+            // When an action that the custom filter guards is dispatched and the user confirms Discard
+            const blockedEvent = invokeBeforeRemove('DISMISS_MODAL');
+            expect(blockedEvent.defaultPrevented).toBe(true);
+            expect(mockShowConfirmModal).toHaveBeenCalledTimes(1);
+            await resolveModalWith('CONFIRM');
+
+            // Then onConfirm receives the blocked navigation action before replaying navigation
+            expect(onConfirm).toHaveBeenCalledWith({type: 'DISMISS_MODAL'});
+        });
     });
 });

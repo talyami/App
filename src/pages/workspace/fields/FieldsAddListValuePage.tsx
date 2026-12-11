@@ -6,6 +6,7 @@ import ScreenWrapper from '@components/ScreenWrapper';
 import TextInput from '@components/TextInput';
 
 import useAutoFocusInput from '@hooks/useAutoFocusInput';
+import useDiscardChangesConfirmation from '@hooks/useDiscardChangesConfirmation';
 import useLocalize from '@hooks/useLocalize';
 import useOnyx from '@hooks/useOnyx';
 import usePolicyFeatureWriteAccess from '@hooks/usePolicyFeatureWriteAccess';
@@ -19,7 +20,7 @@ import {isReportFieldImportedFromIntegration, isReportFieldTargetValid, validate
 import NotFoundPage from '@pages/ErrorPage/NotFoundPage';
 import AccessOrNotFoundWrapper from '@pages/workspace/AccessOrNotFoundWrapper';
 
-import {addReportFieldListValue, createReportFieldsListValue} from '@userActions/Policy/ReportField';
+import {addReportFieldListValue, createReportFieldsListValue, setInitialCreateReportFieldsForm} from '@userActions/Policy/ReportField';
 
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
@@ -29,8 +30,10 @@ import type {Policy} from '@src/types/onyx';
 import type {OnyxEntry} from 'react-native-onyx';
 import type {ValueOf} from 'type-fest';
 
-import React from 'react';
+import React, {useState} from 'react';
 import {Keyboard} from 'react-native';
+
+import {isActionDismissingFieldCreationFlow} from './fieldCreationDiscardUtils';
 
 type FieldsAddListValuePageProps = {
     policy: OnyxEntry<Policy>;
@@ -48,10 +51,23 @@ function FieldsAddListValuePage({policy, policyID, reportFieldID, featureName, p
     const {inputCallbackRef} = useAutoFocusInput();
     const [formDraft] = useOnyx(ONYXKEYS.FORMS.WORKSPACE_REPORT_FIELDS_FORM_DRAFT);
     const {canWrite} = usePolicyFeatureWriteAccess(policy, policyFeature);
+    const [valueName, setValueName] = useState('');
+    const isInvoiceField = expectedTarget === CONST.REPORT_FIELD_TARGETS.INVOICE;
     const reportField = reportFieldID ? policy?.fieldList?.[getReportFieldKey(reportFieldID)] : undefined;
     const isReportFieldInvalid = !!reportFieldID && (!reportField || !isReportFieldTargetValid(reportField, expectedTarget));
     const draftListValues = formDraft?.[INPUT_IDS.LIST_VALUES];
     const draftDisabledListValues = formDraft?.[INPUT_IDS.DISABLED_LIST_VALUES];
+
+    const {suppressDiscardPrompt} = useDiscardChangesConfirmation({
+        getHasUnsavedChanges: () => valueName.trim().length > 0,
+        shouldCloseRHPOnDiscard: true,
+        onConfirm: (action) => {
+            if (reportFieldID || !isActionDismissingFieldCreationFlow(action, policyID, isInvoiceField)) {
+                return;
+            }
+            setInitialCreateReportFieldsForm();
+        },
+    });
 
     const reportFieldListValues: string[] = reportFieldID ? Object.values(reportField?.values ?? {}) : (draftListValues ?? []);
     const listValues = reportFieldListValues;
@@ -60,6 +76,7 @@ function FieldsAddListValuePage({policy, policyID, reportFieldID, featureName, p
         validateReportFieldListValueName(values[INPUT_IDS.VALUE_NAME].trim(), '', listValues, INPUT_IDS.VALUE_NAME, translate);
 
     const createValue = (values: FormOnyxValues<typeof ONYXKEYS.FORMS.WORKSPACE_REPORT_FIELDS_FORM>) => {
+        suppressDiscardPrompt();
         if (reportFieldID) {
             addReportFieldListValue({policy, reportFieldID, valueName: values[INPUT_IDS.VALUE_NAME]});
         } else {
@@ -111,6 +128,7 @@ function FieldsAddListValuePage({policy, policyID, reportFieldID, featureName, p
                         role={CONST.ROLE.PRESENTATION}
                         ref={inputCallbackRef}
                         disabled={!canWrite}
+                        onChangeText={setValueName}
                     />
                 </FormProvider>
             </ScreenWrapper>

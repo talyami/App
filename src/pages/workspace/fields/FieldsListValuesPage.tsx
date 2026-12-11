@@ -10,6 +10,7 @@ import Text from '@components/Text';
 
 import useCleanupSelectedOptions from '@hooks/useCleanupSelectedOptions';
 import useConfirmModal from '@hooks/useConfirmModal';
+import useDiscardChangesConfirmation from '@hooks/useDiscardChangesConfirmation';
 import useFilteredSelection from '@hooks/useFilteredSelection';
 import useLayoutSpacing from '@hooks/useLayoutSpacing';
 import {useMemoizedLazyExpensifyIcons} from '@hooks/useLazyAsset';
@@ -26,6 +27,7 @@ import {turnOffMobileSelectionMode} from '@libs/actions/MobileSelectionMode';
 import {
     deleteReportFieldsListValue,
     removeReportFieldListValue,
+    setInitialCreateReportFieldsForm,
     setReportFieldsListValueEnabled,
     updateReportFieldListValueEnabled as updateReportFieldListValueEnabledReportField,
 } from '@libs/actions/Policy/ReportField';
@@ -48,6 +50,8 @@ import type {ValueOf} from 'type-fest';
 
 import React from 'react';
 import {View} from 'react-native';
+
+import {hasUnsavedFieldCreationDraft, isActionDismissingFieldCreationFlow} from './fieldCreationDiscardUtils';
 
 type FieldsListValuesPageProps = {
     policy: OnyxEntry<Policy>;
@@ -95,6 +99,15 @@ function FieldsListValuesPage({policy, policyID, reportFieldID, isInvoicePage, f
     const isMobileSelectionModeEnabled = useMobileSelectionMode();
     const {showConfirmModal} = useConfirmModal();
     const {canWrite, withReadOnlyFallback} = usePolicyFeatureWriteAccess(policy, policyFeature);
+
+    useDiscardChangesConfirmation({
+        getHasUnsavedChanges: () => !reportFieldID && hasUnsavedFieldCreationDraft(formDraft),
+        shouldCloseRHPOnDiscard: true,
+        shouldPromptForNavigation: (action) => !reportFieldID && isActionDismissingFieldCreationFlow(action, policyID, isInvoicePage),
+        onConfirm: () => {
+            setInitialCreateReportFieldsForm();
+        },
+    });
 
     const reportField = reportFieldID ? policy?.fieldList?.[getReportFieldKey(reportFieldID)] : undefined;
     const isImportedReportField = isReportFieldImportedFromIntegration(reportField, policy);

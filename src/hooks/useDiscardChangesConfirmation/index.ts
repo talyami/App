@@ -35,6 +35,7 @@ function useDiscardChangesConfirmation({
     onTabSwitchDiscard,
     shouldCloseRHPOnDiscard = false,
     shouldPromptWhenUnfocused = false,
+    shouldPromptForNavigation,
 }: UseDiscardChangesConfirmationOptions): DiscardChangesConfirmation {
     const {translate} = useLocalize();
     const {showConfirmModal, closeModal} = useConfirmModal();
@@ -42,6 +43,7 @@ function useDiscardChangesConfirmation({
         getHasUnsavedChanges,
         shouldCloseRHPOnDiscard,
         shouldPromptWhenUnfocused,
+        shouldPromptForNavigation,
     });
 
     useRegisterTabSwitchGuard(routeName, hasUnsavedChanges, onTabSwitchDiscard, onCancel);
@@ -83,6 +85,7 @@ function useDiscardChangesConfirmation({
                 () => {
                     blockedNavigationAction.current = undefined;
                 },
+                blockedNavigationAction.current,
             );
         });
     };
